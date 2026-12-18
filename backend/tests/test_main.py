@@ -3,8 +3,20 @@ os.environ["DATABASE_URL"] = "sqlite:////tmp/test.db"
 
 from fastapi.testclient import TestClient
 from app.main import app
+from app.main import delete_task
+from fastapi import HTTPException
+import pytest
+from unittest.mock import Mock
 
 client = TestClient(app)
+
+def test_delete_missing_task():
+    db = Mock()
+    db.query.return_value.filter.return_value.first.return_value = None
+    with pytest.raises(HTTPException) as error:
+        delete_task(99, db)
+    assert error.value.status_code == 404
+    db.delete.assert_not_called()
 
 def test_health():
     res = client.get("/health")
