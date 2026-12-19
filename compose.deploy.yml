@@ -1,5 +1,6 @@
 services:
   db:
+    restart: unless-stopped
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: taskdb
@@ -12,6 +13,7 @@ services:
       retries: 10
 
   backend:
+    restart: unless-stopped
     image: ${IMAGE_BASE}/backend:${TAG}
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/taskdb
@@ -20,6 +22,7 @@ services:
         condition: service_healthy
 
   frontend:
+    restart: unless-stopped
     image: ${IMAGE_BASE}/frontend:${TAG}
     depends_on:
       - backend

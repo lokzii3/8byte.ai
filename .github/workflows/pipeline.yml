@@ -64,19 +64,24 @@ jobs:
           done
 
   staging:
+    permissions:
+      contents: read
+      id-token: write
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
     with:
       target: staging
-    secrets: inherit
 
   production:
+    if: vars.ENABLE_PRODUCTION == 'true'
+    permissions:
+      contents: read
+      id-token: write
     needs: staging
     uses: ./.github/workflows/deploy.yml
     with:
       target: production
-    secrets: inherit
 
   notify:
     needs: [test, staging, production]
