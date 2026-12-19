@@ -6,8 +6,8 @@ VPC in us-east-1. It creates a GitHub OIDC provider, IAM roles and a billable
 Ubuntu t3.small with an encrypted 20 GB disk and public IPv4 for outbound access.
 No inbound SSH rule or key pair is needed.
 
-The default trust prefix is `repo:lokzii3/8byte.ai`. Check the repository
-owner and name. For GitHub immutable subjects or a different repository,
+The default trust prefix is `repo:lokzii3@83756853/8byte.ai@1499284214`.
+For a different GitHub identity,
 set `repository_subject` in terraform/terraform.tfvars to the exact OIDC
 subject shown by the workflow before the final `:environment:staging`.
 Keep the match exact. Reapply after a change.

@@ -1,7 +1,7 @@
 variable "repository_subject" {
   description = "Exact GitHub OIDC subject before :environment:<name>"
   type        = string
-  default     = "repo:lokzii3/8byte.ai"
+  default     = "repo:lokzii3@83756853/8byte.ai@1499284214"
 }
 
 variable "enable_production" {
