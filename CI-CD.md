@@ -1,45 +1,57 @@
-# Task Manager CI/CD
+# Deploy Task Manager to AWS
 
-Pull requests, pushes to dev and main, and manual runs build and test the app.
-Trivy reports high and critical vulnerabilities in the Actions logs. Findings
-are informational. A scanner error fails the run.
-
-Only pushes to main publish images to GHCR. Staging deploys first. Production
-uses the same commit tags after staging passes and a reviewer approves.
+Terraform runs locally. GitHub Actions publishes images to GHCR, exchanges a GitHub
+OIDC token for temporary AWS credentials and sends a command to EC2 through SSM.
+The server pulls the images for that commit and checks the API through Nginx.
+No inbound ports are open.
 
 ## One-time setup
 
-1. In GitHub Settings → Environments, create `staging` and `production`.
-   Restrict both to the main branch. **Before adding production credentials**,
-   enable Required reviewers on production, select a reviewer and save.
-   Without this rule GitHub will deploy automatically. If reviewers are
-   unavailable, leave production credentials unset.
-2. Use a separate Linux server for each environment with Docker Compose v2,
-   curl and SSH. The deploy user needs Docker access. As that user run
-   `docker login ghcr.io` with a token that can read the private packages.
-   On each new server run these commands once. Keep the password for the
-   lifetime of the database volume.
+1. In GitHub Settings → Environments create **staging** and restrict deployment
+   branches to **main**. Protect main and review changes to workflows. The deploy
+   role can run shell commands as root on its assigned instance.
+2. Follow [Terraform setup](terraform/README.md). Copy each Terraform output
+   into the matching environment under **Environment variables**.
 
-   ```sh
-   mkdir -p ~/task-manager
-   cd ~/task-manager
-   umask 077
-   echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" > .env
-   ```
-
-3. Add these secrets inside each GitHub environment.
-
-   | Secret | Value |
+   | Variable | Value |
    | --- | --- |
-   | SSH_SERVER | Deploy user and host, e.g. deploy@staging.example.com |
-   | SSH_PRIVATE_KEY | Private key for the deploy user |
-   | SSH_KNOWN_HOSTS | Verified known_hosts line for that server |
+   | AWS_ROLE_ARN | Full deployment role ARN |
+   | INSTANCE_ID | EC2 instance ID starting with i- |
 
-4. Under Settings → Secrets and variables → Actions, add the repository
-   secret `SLACK_WEBHOOK_URL` for an incoming Slack webhook. Fork PRs
-   normally cannot access it, so their alerts are skipped.
+3. Add the repository Actions secret **SLACK_WEBHOOK_URL** for failure alerts.
+   Fork PRs without access to secrets skip the webhook. GitHub supplies
+   GITHUB_TOKEN. No SSH or static AWS credentials go in GitHub.
+4. Verify the EC2 instance shows Online in Systems Manager. For private GHCR
+   images, open an interactive Session Manager session on that host and run
+   `sudo -H docker login ghcr.io -u YOUR_GITHUB_LOGIN`. At the password prompt
+   enter a classic PAT with read:packages and access to both packages. Never
+   paste it into Run Command or the workflow. Docker stores this login on
+   the host. Repeat on replacement or token rotation. Public images skip this.
+5. Merge to main. PRs, dev pushes and manual runs only build, test and scan.
+   High and critical Trivy findings are reported but do not block publishing.
+   If publishing fails, check the package's Manage Actions access for this repo.
+   If AWS denies role assumption, compare the logged OIDC subject with the
+   Terraform trust policy. See the Terraform notes for immutable subjects.
 
-Open a PR to test CI. Merge to main, check staging, then use **Review deployments**
-in Actions to approve production. Each server serves the app on 127.0.0.1
-port 3000. Use an SSH tunnel or an authenticated reverse proxy for access.
-The app has no login. Check the staged version before approving an older run.
+## Production
+
+Create the **production** environment, restrict it to main and configure
+**Required reviewers** before enabling deployment. Without this rule GitHub
+will not pause. Provision production separately using the Terraform flag,
+set its two environment variables and prepare GHCR login as above.
+Then set repository Actions variable **ENABLE_PRODUCTION** to **true**.
+Review the staged commit before approving the production job.
+To pause production, unset the GitHub variable. Turning off the Terraform
+flag after provisioning plans removal of production and its database.
+
+## Access
+
+Install the AWS Session Manager plugin locally. With an authorized AWS CLI
+profile run the following in PowerShell, replacing the instance ID.
+
+```powershell
+aws ssm start-session --region us-east-1 --target i-REPLACE --document-name AWS-StartPortForwardingSession --parameters "portNumber=3000,localPortNumber=3000"
+```
+
+Keep the session open and visit http://localhost:3000. The app has no login.
+For failures, use the command ID in Actions to inspect Systems Manager → Run Command.

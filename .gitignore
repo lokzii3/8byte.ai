@@ -1,0 +1,11 @@
+**/.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.pem
+.env
+__pycache__/
+node_modules/
+terraform/app.tar.gz
+terraform/crash.log
